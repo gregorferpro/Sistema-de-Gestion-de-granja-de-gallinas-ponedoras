@@ -1,0 +1,40 @@
+# Local backups
+respaldo_*/
+**/respaldo_*/
+
+# Environment files
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+
+# Flutter/Dart
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.pub-cache/
+.pub/
+build/
+**/build/
+
+# IDE/editor
+.vscode/
+.idea/
+*.iml
+
+# Local screenshots / temporary exports
+temp_*.png
+flutter_01.png
+
+# OS
+.DS_Store
+Thumbs.db

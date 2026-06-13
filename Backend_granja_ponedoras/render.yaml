@@ -1,0 +1,40 @@
+services:
+  - type: web
+    name: backend-granja-ponedoras
+    env: python
+    plan: free
+    buildCommand: pip install -r requirements.txt && python manage.py collectstatic --noinput && python manage.py migrate --noinput
+    startCommand: gunicorn config.wsgi:application
+    envVars:
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DEBUG
+        value: "False"
+      - key: ALLOWED_HOSTS
+        value: backend-granja-ponedoras.onrender.com
+      - key: CORS_ALLOWED_ORIGINS
+        value: https://tu-frontend-flutter.com
+      - key: FRONTEND_BASE_URL
+        value: https://tu-frontend-flutter.com
+      - key: GOOGLE_CLIENT_ID
+        value: your-google-client-id.apps.googleusercontent.com
+      - key: EMAIL_HOST
+        value: smtp.gmail.com
+      - key: EMAIL_PORT
+        value: "587"
+      - key: EMAIL_HOST_USER
+        value: your-email@gmail.com
+      - key: EMAIL_HOST_PASSWORD
+        sync: false
+      - key: EMAIL_USE_TLS
+        value: "True"
+      - key: DEFAULT_FROM_EMAIL
+        value: no-reply@avicola-santiaguito.com
+      - key: DATABASE_URL
+        fromDatabase:
+          name: granja-ponedoras-db
+          property: connectionString
+
+databases:
+  - name: granja-ponedoras-db
+    plan: free

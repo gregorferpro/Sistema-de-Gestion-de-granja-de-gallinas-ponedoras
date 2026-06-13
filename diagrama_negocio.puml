@@ -1,0 +1,312 @@
+@startuml
+title Modelo de negocio - Granja de ponedoras
+hide methods
+hide stereotypes
+skinparam classAttributeIconSize 0
+
+class usuario {
+  id
+  nombre
+  correo
+  usuario
+  contrasena
+  rol
+  telefono
+  activo
+  creado_en
+  actualizado_en
+}
+
+class cliente {
+  id
+  nombre
+  telefono
+  correo
+  direccion
+  tipo_cliente
+  usuario_id
+  creado_en
+  actualizado_en
+}
+
+class categoria_huevo {
+  codigo
+  nombre
+  descripcion
+  activo
+}
+
+class lote {
+  id
+  codigo
+  fecha_inicio
+  fecha_fin
+  cantidad_inicial
+  cantidad_actual
+  etapa
+  estado
+  resumen_cierre
+  creado_en
+  actualizado_en
+}
+
+class produccion_diaria {
+  id
+  lote_id
+  fecha
+  stock_anterior
+  stock_actual
+  observacion
+  creado_por_id
+  creado_en
+}
+
+class detalle_produccion {
+  id
+  produccion_id
+  categoria_huevo
+  cantidad
+}
+
+class inventario_huevo {
+  id
+  categoria
+  stock_actual
+  stock_minimo
+  precio_por_maple
+  precio_por_paquete
+  precio_publico
+  descripcion
+  activo
+  creado_en
+  actualizado_en
+}
+
+class movimiento_huevo {
+  id
+  fecha
+  tipo_movimiento
+  categoria
+  cantidad
+  descripcion
+  origen
+  creado_por_id
+  creado_en
+}
+
+class insumo {
+  id
+  nombre
+  categoria
+  unidad
+  stock_actual
+  stock_minimo
+  creado_en
+  actualizado_en
+}
+
+class movimiento_insumo {
+  id
+  insumo_id
+  fecha
+  tipo_movimiento
+  cantidad
+  descripcion
+  creado_por_id
+  creado_en
+}
+
+class equipo_herramienta {
+  id
+  nombre
+  tipo_equipo
+  cantidad
+  estado
+  fecha_compra
+  observacion
+  creado_en
+  actualizado_en
+}
+
+class uso_equipo_lote {
+  id
+  lote_id
+  equipo_id
+  cantidad_usada
+  fecha
+  observacion
+  creado_en
+}
+
+class ubicacion_entrega {
+  id
+  cliente_id
+  direccion
+  referencia
+  latitud
+  longitud
+  creado_en
+}
+
+class pedido {
+  id
+  cliente_id
+  ubicacion_entrega_id
+  fecha_pedido
+  fecha_entrega
+  hora_entrega
+  metodo_pago
+  estado
+  total
+  observacion
+  inventario_descontado
+  creado_en
+  actualizado_en
+}
+
+class detalle_pedido {
+  id
+  pedido_id
+  categoria_huevo
+  tipo_unidad
+  cantidad
+  cantidad_huevos
+  precio_unitario
+  subtotal
+}
+
+class venta {
+  id
+  cliente_id
+  pedido_id
+  fecha
+  metodo_pago
+  total
+  origen
+  creado_por_id
+  creado_en
+}
+
+class detalle_venta {
+  id
+  venta_id
+  lote_id
+  categoria_huevo
+  cantidad
+  precio_unitario
+  subtotal
+}
+
+class egreso {
+  id
+  fecha
+  tipo_egreso
+  etapa
+  monto
+  lote_id
+  descripcion
+  creado_por_id
+  creado_en
+  actualizado_en
+}
+
+class monitoreo_lote {
+  id
+  lote_id
+  fecha
+  aves_vivas
+  mortalidad_diaria
+  peso_promedio
+  temperatura
+  humedad
+  estado_salud
+  puntaje_riesgo
+  nivel_riesgo
+  resumen_prediccion
+  razones_riesgo
+  recomendaciones
+  sugerencias_vacunas
+  observaciones
+  creado_por_id
+  creado_en
+}
+
+class evento_sanitario {
+  id
+  lote_id
+  fecha
+  tipo_evento
+  descripcion
+  responsable
+  creado_por_id
+  creado_en
+}
+
+class reporte_mensual {
+  id
+  mes
+  anio
+  total_ingresos
+  total_egresos
+  ganancia_perdida
+  creado_en
+}
+
+class notificacion {
+  id
+  usuario_id
+  titulo
+  mensaje
+  tipo_notificacion
+  leido
+  creado_en
+}
+
+class testimonio_cliente {
+  id
+  cliente_id
+  nombre
+  comentario
+  activo
+  creado_en
+}
+
+usuario "1" -- "0..1" cliente
+cliente "1" -- "*" pedido
+cliente "1" -- "*" venta
+cliente "1" -- "*" ubicacion_entrega
+cliente "1" -- "0..*" testimonio_cliente
+
+lote "1" -- "*" produccion_diaria
+produccion_diaria "1" -- "*" detalle_produccion
+categoria_huevo "1" -- "*" detalle_produccion
+categoria_huevo "1" -- "*" inventario_huevo
+categoria_huevo "1" -- "*" movimiento_huevo
+categoria_huevo "1" -- "*" detalle_pedido
+categoria_huevo "1" -- "*" detalle_venta
+
+insumo "1" -- "*" movimiento_insumo
+
+lote "1" -- "*" monitoreo_lote
+lote "1" -- "*" evento_sanitario
+lote "1" -- "*" egreso
+lote "1" -- "*" detalle_venta
+
+equipo_herramienta "1" -- "*" uso_equipo_lote
+lote "1" -- "*" uso_equipo_lote
+
+pedido "1" -- "*" detalle_pedido
+pedido "0..1" -- "0..1" venta
+ubicacion_entrega "1" -- "*" pedido
+venta "1" -- "*" detalle_venta
+
+usuario "1" -- "*" produccion_diaria : creado_por
+usuario "1" -- "*" movimiento_huevo : creado_por
+usuario "1" -- "*" movimiento_insumo : creado_por
+usuario "1" -- "*" venta : creado_por
+usuario "1" -- "*" egreso : creado_por
+usuario "1" -- "*" monitoreo_lote : creado_por
+usuario "1" -- "*" evento_sanitario : creado_por
+usuario "1" -- "*" notificacion : destinatario
+
+@enduml
