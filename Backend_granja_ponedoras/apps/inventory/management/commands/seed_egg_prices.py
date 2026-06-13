@@ -28,8 +28,8 @@ class Command(BaseCommand):
             inventory, created = EggInventory.objects.get_or_create(
                 categoria_huevo=categoria_huevo,
                 defaults={
-                    "current_stock": 0,
-                    "minimum_stock": 0,
+                    "current_stock": 900,
+                    "minimum_stock": 60,
                     "price_per_maple": default_price,
                     "price_per_package": default_price * Decimal("10"),
                     "public_price": default_price,
@@ -51,6 +51,11 @@ class Command(BaseCommand):
                 changed = True
             if not inventory.description.strip():
                 inventory.description = description
+                changed = True
+            if inventory.current_stock < EggInventory.EGGS_PER_MAPLE:
+                inventory.current_stock = 900
+                inventory.minimum_stock = max(inventory.minimum_stock, 60)
+                inventory.is_active = True
                 changed = True
 
             if changed:

@@ -60,10 +60,29 @@ def run():
         "Demo",
     )
 
-    for category in EggCategory.values:
+    egg_defaults = {
+        EggCategory.FIRST: ("32.00", "Huevos grandes y de calidad premium."),
+        EggCategory.SECOND: ("28.00", "Excelente calidad para el dia a dia."),
+        EggCategory.THIRD: ("24.00", "Ideal para cocina y reposteria."),
+        EggCategory.FOURTH: ("21.00", "Perfecto para consumo diario."),
+        EggCategory.FIFTH: ("18.00", "Opcion economica para negocios."),
+        EggCategory.CRACKED: ("15.00", "Categoria picado para industria y panaderia."),
+        EggCategory.STAINED: ("14.00", "Categoria manchado para usos especiales."),
+        EggCategory.EXTRA: ("36.00", "Seleccion especial de calidad superior."),
+    }
+    for category, (price_text, description) in egg_defaults.items():
+        price = Decimal(price_text)
         EggInventory.objects.get_or_create(
-            category=category,
-            defaults={"current_stock": 100, "minimum_stock": 20},
+            categoria_huevo=category,
+            defaults={
+                "current_stock": 900,
+                "minimum_stock": 60,
+                "price_per_maple": price,
+                "price_per_package": price * Decimal("10"),
+                "public_price": price,
+                "description": description,
+                "is_active": True,
+            },
         )
 
     batch, _ = FlockBatch.objects.get_or_create(
@@ -138,6 +157,7 @@ def run():
             order=order,
             egg_category=EggCategory.FIRST,
             quantity=10,
+            unit_type=OrderDetail.UnitType.EGG,
             unit_price=Decimal("1.00"),
         )
         order.total = detail.subtotal
