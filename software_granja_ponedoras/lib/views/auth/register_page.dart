@@ -1,5 +1,6 @@
 ﻿import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
 
 import '../../controllers/auth_controller.dart';
@@ -7,6 +8,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/utils/validators.dart';
 import '../../core/widgets/brand_logo.dart';
 import '../../core/widgets/custom_text_field.dart';
+import '../../core/widgets/registration_location_picker.dart';
 
 class RegisterPage extends StatefulWidget {
   const RegisterPage({this.nextPath, super.key});
@@ -24,11 +26,14 @@ class _RegisterPageState extends State<RegisterPage> {
   final _emailController = TextEditingController();
   final _phoneController = TextEditingController();
   final _addressController = TextEditingController();
+  final _referenceController = TextEditingController();
   final _passwordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
 
   bool _obscurePassword = true;
   bool _obscureConfirmPassword = true;
+  bool _showMapSelector = false;
+  LatLng? _selectedMapLocation;
 
   @override
   void dispose() {
@@ -37,6 +42,7 @@ class _RegisterPageState extends State<RegisterPage> {
     _emailController.dispose();
     _phoneController.dispose();
     _addressController.dispose();
+    _referenceController.dispose();
     _passwordController.dispose();
     _confirmPasswordController.dispose();
     super.dispose();
@@ -62,6 +68,9 @@ class _RegisterPageState extends State<RegisterPage> {
       apellidos: apellidos,
       telefono: _phoneController.text.trim(),
       direccion: _addressController.text.trim(),
+      referencia: _referenceController.text.trim(),
+      latitud: _roundCoordinate(_selectedMapLocation?.latitude),
+      longitud: _roundCoordinate(_selectedMapLocation?.longitude),
     );
 
     if (!mounted) return;
@@ -223,11 +232,18 @@ class _RegisterPageState extends State<RegisterPage> {
                     ),
                   ),
                   SizedBox(
-                    width: fieldWidth,
-                    child: CustomTextField(
-                      label: 'Dirección',
-                      controller: _addressController,
-                      prefixIcon: Icons.location_on_outlined,
+                    width: constraints.maxWidth,
+                    child: RegistrationLocationPicker(
+                      addressController: _addressController,
+                      referenceController: _referenceController,
+                      showMapSelector: _showMapSelector,
+                      selectedMapLocation: _selectedMapLocation,
+                      onToggleMapSelector: () {
+                        setState(() => _showMapSelector = !_showMapSelector);
+                      },
+                      onMapTap: (point) {
+                        setState(() => _selectedMapLocation = point);
+                      },
                     ),
                   ),
                   SizedBox(
@@ -323,6 +339,11 @@ class _RegisterPageState extends State<RegisterPage> {
         ],
       ),
     );
+  }
+
+  double? _roundCoordinate(double? value) {
+    if (value == null) return null;
+    return double.parse(value.toStringAsFixed(6));
   }
 }
 
@@ -607,4 +628,3 @@ class _RegisterPalette {
   static const Color softRed = Color(0xFFD9472A);
   static const Color warm = Color(0xFFF08B2E);
 }
-

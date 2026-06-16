@@ -1,4 +1,4 @@
-﻿import 'dart:async';
+import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -17,6 +17,7 @@ import '../../core/widgets/app_shell.dart';
 import '../../core/widgets/custom_button.dart';
 import '../../core/widgets/custom_dropdown.dart';
 import '../../core/widgets/custom_text_field.dart';
+import '../../core/widgets/delivery_time_selector.dart';
 import '../../models/egg_inventory.dart';
 import '../../models/order.dart';
 import '../../services/api/inventory_api_service.dart';
@@ -122,14 +123,14 @@ class _CreateOrderPageState extends State<CreateOrderPage> {
   }
 
   Future<void> _pickTime() async {
-    final picked = await showTimePicker(
+    final picked = await showDeliveryTimeSelector(
       context: context,
-      initialTime: _deliveryTime ?? const TimeOfDay(hour: 9, minute: 0),
+      initialTime: _deliveryTime,
     );
     if (picked == null) return;
     setState(() {
       _deliveryTime = picked;
-      _timeController.text = picked.format(context);
+      _timeController.text = formatDeliveryTime(picked);
     });
   }
 
@@ -846,5 +847,3 @@ class _SummaryLine extends StatelessWidget {
     );
   }
 }
-
-

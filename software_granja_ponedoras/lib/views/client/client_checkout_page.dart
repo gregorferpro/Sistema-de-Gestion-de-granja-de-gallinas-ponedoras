@@ -1,6 +1,8 @@
+import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
 
 import '../../controllers/cart_controller.dart';
@@ -8,6 +10,7 @@ import '../../controllers/orders_controller.dart';
 import '../../core/constants/app_constants.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/widgets/app_shell.dart';
+import '../../core/widgets/delivery_time_selector.dart';
 import '../../models/delivery_location.dart';
 import '../../services/api/api_client.dart';
 import '../../services/api/delivery_locations_api_service.dart';
@@ -21,11 +24,11 @@ class ClientCheckoutPage extends StatefulWidget {
 }
 
 class _ClientCheckoutPageState extends State<ClientCheckoutPage> {
+  static const LatLng _defaultMapCenter = LatLng(-17.7833, -63.1821);
+
   final _formKey = GlobalKey<FormState>();
   final _addressController = TextEditingController();
   final _referenceController = TextEditingController();
-  final _latitudeController = TextEditingController();
-  final _longitudeController = TextEditingController();
   final _dateController = TextEditingController();
   final _timeController = TextEditingController();
   final _observationController = TextEditingController();
@@ -34,9 +37,11 @@ class _ClientCheckoutPageState extends State<ClientCheckoutPage> {
   bool _loadingLocations = false;
   bool _submitting = false;
   bool _createNewLocation = false;
+  bool _showMapSelector = false;
   int? _selectedLocationId;
   DateTime? _deliveryDate;
   TimeOfDay? _deliveryTime;
+  LatLng? _selectedMapLocation;
   String _paymentMethod = 'CASH';
 
   @override
@@ -51,8 +56,6 @@ class _ClientCheckoutPageState extends State<ClientCheckoutPage> {
   void dispose() {
     _addressController.dispose();
     _referenceController.dispose();
-    _latitudeController.dispose();
-    _longitudeController.dispose();
     _dateController.dispose();
     _timeController.dispose();
     _observationController.dispose();
@@ -127,8 +130,10 @@ class _ClientCheckoutPageState extends State<ClientCheckoutPage> {
                                 selectedLocationId: _selectedLocationId,
                                 addressController: _addressController,
                                 referenceController: _referenceController,
-                                latitudeController: _latitudeController,
-                                longitudeController: _longitudeController,
+                                selectedMapLocation: _selectedMapLocation,
+                                showMapSelector: _showMapSelector,
+                                onToggleMapSelector: _toggleMapSelector,
+                                onMapTap: _onMapTap,
                                 onToggleNewLocation: (value) {
                                   setState(() => _createNewLocation = value);
                                 },
@@ -205,14 +210,14 @@ class _ClientCheckoutPageState extends State<ClientCheckoutPage> {
   }
 
   Future<void> _pickTime() async {
-    final picked = await showTimePicker(
+    final picked = await showDeliveryTimeSelector(
       context: context,
-      initialTime: _deliveryTime ?? const TimeOfDay(hour: 9, minute: 0),
+      initialTime: _deliveryTime,
     );
     if (picked == null) return;
     setState(() {
       _deliveryTime = picked;
-      _timeController.text = picked.format(context);
+      _timeController.text = formatDeliveryTime(picked);
     });
   }
 
@@ -234,12 +239,22 @@ class _ClientCheckoutPageState extends State<ClientCheckoutPage> {
       final ordersController = context.read<OrdersController>();
 
       int? locationId = _selectedLocationId;
-      final latitud = _toDouble(_latitudeController.text.trim());
-      final longitud = _toDouble(_longitudeController.text.trim());
+      final latitud = _roundCoordinate(_selectedMapLocation?.latitude);
+      final longitud = _roundCoordinate(_selectedMapLocation?.longitude);
+      final deliveryAddress = _deliveryAddressText();
+
+      if ((_createNewLocation || locationId == null) &&
+          _selectedMapLocation == null) {
+        _showMessage(
+          'Coloca la direccion de entrega en el mapa.',
+          isError: true,
+        );
+        return;
+      }
 
       if (_createNewLocation || locationId == null) {
         final location = await locationsApi.createLocation(
-          direccion: _addressController.text.trim(),
+          direccion: deliveryAddress,
           referencia: _referenceController.text.trim(),
           latitud: latitud,
           longitud: longitud,
@@ -253,7 +268,7 @@ class _ClientCheckoutPageState extends State<ClientCheckoutPage> {
         fechaEntrega: _toIsoDate(_deliveryDate!),
         horaEntrega: _toIsoTime(_deliveryTime!),
         ubicacionEntregaId: locationId,
-        deliveryAddress: _addressController.text.trim(),
+        deliveryAddress: deliveryAddress,
         deliveryReference: _referenceController.text.trim(),
         latitude: latitud,
         longitude: longitud,
@@ -293,9 +308,26 @@ class _ClientCheckoutPageState extends State<ClientCheckoutPage> {
     return '$hour:$minute:00';
   }
 
-  double? _toDouble(String value) {
-    if (value.isEmpty) return null;
-    return double.tryParse(value.replaceAll(',', '.'));
+  String _deliveryAddressText() {
+    final manual = _addressController.text.trim();
+    if (manual.isNotEmpty) return manual;
+    final point = _selectedMapLocation;
+    if (point == null) return '';
+    return 'Ubicacion seleccionada en el mapa (${point.latitude.toStringAsFixed(6)}, ${point.longitude.toStringAsFixed(6)})';
+  }
+
+  double? _roundCoordinate(double? value) {
+    if (value == null) return null;
+    return double.parse(value.toStringAsFixed(6));
+  }
+
+  void _toggleMapSelector() {
+    final shouldOpen = !_showMapSelector;
+    setState(() => _showMapSelector = shouldOpen);
+  }
+
+  void _onMapTap(LatLng position) {
+    setState(() => _selectedMapLocation = position);
   }
 
   void _showMessage(String message, {bool isError = false}) {
@@ -381,8 +413,10 @@ class _LocationPanel extends StatelessWidget {
     required this.selectedLocationId,
     required this.addressController,
     required this.referenceController,
-    required this.latitudeController,
-    required this.longitudeController,
+    required this.selectedMapLocation,
+    required this.showMapSelector,
+    required this.onToggleMapSelector,
+    required this.onMapTap,
     required this.onToggleNewLocation,
     required this.onSelectedLocation,
     required this.onReload,
@@ -394,8 +428,10 @@ class _LocationPanel extends StatelessWidget {
   final int? selectedLocationId;
   final TextEditingController addressController;
   final TextEditingController referenceController;
-  final TextEditingController latitudeController;
-  final TextEditingController longitudeController;
+  final LatLng? selectedMapLocation;
+  final bool showMapSelector;
+  final VoidCallback onToggleMapSelector;
+  final ValueChanged<LatLng> onMapTap;
   final ValueChanged<bool> onToggleNewLocation;
   final ValueChanged<int> onSelectedLocation;
   final VoidCallback onReload;
@@ -503,20 +539,29 @@ class _LocationPanel extends StatelessWidget {
             onChanged: onToggleNewLocation,
           ),
           if (createNewLocation || locations.isEmpty) ...[
-            TextFormField(
-              controller: addressController,
-              style: const TextStyle(color: ClientPremiumStyles.textMain),
-              decoration: _fieldDecoration(
-                'direccion',
-                Icons.location_on_outlined,
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: onToggleMapSelector,
+                icon: Icon(
+                  showMapSelector
+                      ? Icons.layers_clear_rounded
+                      : Icons.map_outlined,
+                ),
+                label: Text(
+                  showMapSelector
+                      ? 'Ocultar mapa'
+                      : 'Colocar direccion de entrega',
+                ),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: ClientPremiumStyles.textMain,
+                  side: const BorderSide(color: Color(0x66FFF8ED)),
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
               ),
-              validator: (value) {
-                if (!createNewLocation && locations.isNotEmpty) return null;
-                if (value == null || value.trim().isEmpty) {
-                  return 'Ingresa direccion de entrega';
-                }
-                return null;
-              },
             ),
             const SizedBox(height: 10),
             TextFormField(
@@ -527,34 +572,59 @@ class _LocationPanel extends StatelessWidget {
                 Icons.signpost_outlined,
               ),
             ),
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                Expanded(
-                  child: TextFormField(
-                    controller: latitudeController,
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
-                      signed: true,
-                    ),
-                    style: const TextStyle(color: ClientPremiumStyles.textMain),
-                    decoration: _fieldDecoration('latitud (opcional)', null),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: TextFormField(
-                    controller: longitudeController,
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
-                      signed: true,
-                    ),
-                    style: const TextStyle(color: ClientPremiumStyles.textMain),
-                    decoration: _fieldDecoration('longitud (opcional)', null),
-                  ),
-                ),
-              ],
+            const SizedBox(height: 12),
+            Text(
+              selectedMapLocation == null
+                  ? 'Colocar direccion'
+                  : 'Direccion marcada en el mapa: ${selectedMapLocation!.latitude.toStringAsFixed(6)}, ${selectedMapLocation!.longitude.toStringAsFixed(6)}',
+              style: const TextStyle(
+                color: ClientPremiumStyles.textMuted,
+                fontWeight: FontWeight.w700,
+              ),
             ),
+            if (showMapSelector) ...[
+              const SizedBox(height: 12),
+              Container(
+                height: 320,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: const Color(0x55FFF8ED)),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: FlutterMap(
+                  options: MapOptions(
+                    initialCenter:
+                        selectedMapLocation ??
+                        _ClientCheckoutPageState._defaultMapCenter,
+                    initialZoom: 13,
+                    onTap: (_, point) => onMapTap(point),
+                  ),
+                  children: [
+                    TileLayer(
+                      urlTemplate:
+                          'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                      userAgentPackageName:
+                          'com.example.software_granja_ponedoras',
+                    ),
+                    MarkerLayer(
+                      markers: [
+                        if (selectedMapLocation != null)
+                          Marker(
+                            point: selectedMapLocation!,
+                            width: 44,
+                            height: 44,
+                            child: const Icon(
+                              Icons.location_on_rounded,
+                              color: ClientPremiumStyles.danger,
+                              size: 42,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ],
         ],
       ),
@@ -630,7 +700,7 @@ class _DeliveryPanel extends StatelessWidget {
                   readOnly: true,
                   style: const TextStyle(color: ClientPremiumStyles.textMain),
                   decoration: _fieldDecoration(
-                    'fecha_entrega',
+                    'Fecha de entrega',
                     Icons.date_range_rounded,
                   ),
                   onTap: onPickDate,
@@ -649,7 +719,7 @@ class _DeliveryPanel extends StatelessWidget {
                   readOnly: true,
                   style: const TextStyle(color: ClientPremiumStyles.textMain),
                   decoration: _fieldDecoration(
-                    'hora_entrega',
+                    'Hora de entrega',
                     Icons.schedule_rounded,
                   ),
                   onTap: onPickTime,
@@ -668,7 +738,10 @@ class _DeliveryPanel extends StatelessWidget {
             initialValue: paymentMethod,
             dropdownColor: const Color(0xFF261818),
             style: const TextStyle(color: ClientPremiumStyles.textMain),
-            decoration: _fieldDecoration('metodo_pago', Icons.payments_rounded),
+            decoration: _fieldDecoration(
+              'Metodo de pago',
+              Icons.payments_rounded,
+            ),
             items: const [
               DropdownMenuItem(value: 'CASH', child: Text('Efectivo')),
               DropdownMenuItem(value: 'QR', child: Text('QR')),

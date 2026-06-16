@@ -5,6 +5,7 @@ from rest_framework import serializers
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 
 from apps.clients.models import Client
+from apps.orders.models import DeliveryLocation
 
 User = get_user_model()
 
@@ -148,6 +149,19 @@ class ClientRegisterSerializer(serializers.Serializer):
     apellidos = serializers.CharField(max_length=150, required=False, allow_blank=True)
     telefono = serializers.CharField(max_length=30, required=False, allow_blank=True)
     direccion = serializers.CharField(required=False, allow_blank=True)
+    referencia = serializers.CharField(required=False, allow_blank=True)
+    latitud = serializers.DecimalField(
+        max_digits=9,
+        decimal_places=6,
+        required=False,
+        allow_null=True,
+    )
+    longitud = serializers.DecimalField(
+        max_digits=9,
+        decimal_places=6,
+        required=False,
+        allow_null=True,
+    )
     tipo_cliente = serializers.ChoiceField(
         choices=Client.ClientType.choices,
         default=Client.ClientType.FINAL_CONSUMER,
@@ -186,6 +200,9 @@ class ClientRegisterSerializer(serializers.Serializer):
         email = validated_data["correo"]
         phone = validated_data.get("telefono", "").strip()
         address = validated_data.get("direccion", "").strip()
+        reference = validated_data.get("referencia", "").strip()
+        latitude = validated_data.get("latitud")
+        longitude = validated_data.get("longitud")
 
         user = User.objects.create_user(
             username=username,
@@ -203,7 +220,7 @@ class ClientRegisterSerializer(serializers.Serializer):
         user.nombre = client_name
         user.save(update_fields=["nombre"])
 
-        Client.objects.create(
+        client = Client.objects.create(
             user=user,
             name=client_name,
             phone=phone,
@@ -211,6 +228,14 @@ class ClientRegisterSerializer(serializers.Serializer):
             address=address,
             client_type=client_type,
         )
+        if address or reference or latitude is not None or longitude is not None:
+            DeliveryLocation.objects.create(
+                client=client,
+                address=address or "Ubicacion registrada por cliente",
+                reference=reference,
+                latitude=latitude,
+                longitude=longitude,
+            )
         return user
 
 

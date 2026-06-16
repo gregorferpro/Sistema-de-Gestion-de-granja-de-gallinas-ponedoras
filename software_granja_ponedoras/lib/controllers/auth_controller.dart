@@ -215,6 +215,9 @@ class AuthController extends ChangeNotifier {
     String apellidos = '',
     String telefono = '',
     String direccion = '',
+    String referencia = '',
+    double? latitud,
+    double? longitud,
   }) async {
     _status = AuthStatus.authenticating;
     _errorMessage = null;
@@ -229,6 +232,9 @@ class AuthController extends ChangeNotifier {
         apellidos: apellidos,
         telefono: telefono,
         direccion: direccion,
+        referencia: referencia,
+        latitud: latitud,
+        longitud: longitud,
       );
       final accessToken = response['access']?.toString();
       final refreshToken = response['refresh']?.toString();

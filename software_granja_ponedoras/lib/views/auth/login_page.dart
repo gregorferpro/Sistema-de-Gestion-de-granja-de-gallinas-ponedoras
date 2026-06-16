@@ -32,6 +32,7 @@ class _LoginPageState extends State<LoginPage> {
   final _registerFullNameController = TextEditingController();
   final _registerUsernameController = TextEditingController();
   final _registerPhoneController = TextEditingController();
+  final _registerAddressController = TextEditingController();
   final _registerEmailController = TextEditingController();
   final _registerPasswordController = TextEditingController();
   bool _obscurePassword = true;
@@ -82,6 +83,7 @@ class _LoginPageState extends State<LoginPage> {
     _registerFullNameController.dispose();
     _registerUsernameController.dispose();
     _registerPhoneController.dispose();
+    _registerAddressController.dispose();
     _registerEmailController.dispose();
     _registerPasswordController.dispose();
     super.dispose();
@@ -256,6 +258,7 @@ class _LoginPageState extends State<LoginPage> {
       nombres: nombres,
       apellidos: apellidos,
       telefono: _registerPhoneController.text.trim(),
+      direccion: _registerAddressController.text.trim(),
     );
 
     if (!mounted) return;
@@ -312,6 +315,7 @@ class _LoginPageState extends State<LoginPage> {
           registerFullNameController: _registerFullNameController,
           registerUsernameController: _registerUsernameController,
           registerPhoneController: _registerPhoneController,
+          registerAddressController: _registerAddressController,
           registerEmailController: _registerEmailController,
           registerPasswordController: _registerPasswordController,
           obscurePassword: _obscurePassword,
@@ -332,6 +336,7 @@ class _LoginPageState extends State<LoginPage> {
           registerFullNameController: _registerFullNameController,
           registerUsernameController: _registerUsernameController,
           registerPhoneController: _registerPhoneController,
+          registerAddressController: _registerAddressController,
           registerEmailController: _registerEmailController,
           registerPasswordController: _registerPasswordController,
           obscurePassword: _obscurePassword,
@@ -355,6 +360,7 @@ class _LoginPageState extends State<LoginPage> {
           registerFullNameController: _registerFullNameController,
           registerUsernameController: _registerUsernameController,
           registerPhoneController: _registerPhoneController,
+          registerAddressController: _registerAddressController,
           registerEmailController: _registerEmailController,
           registerPasswordController: _registerPasswordController,
           obscurePassword: _obscurePassword,
@@ -383,6 +389,7 @@ class _SplitLoginLayout extends StatelessWidget {
     required this.registerFullNameController,
     required this.registerUsernameController,
     required this.registerPhoneController,
+    required this.registerAddressController,
     required this.registerEmailController,
     required this.registerPasswordController,
     required this.obscurePassword,
@@ -406,6 +413,7 @@ class _SplitLoginLayout extends StatelessWidget {
   final TextEditingController registerFullNameController;
   final TextEditingController registerUsernameController;
   final TextEditingController registerPhoneController;
+  final TextEditingController registerAddressController;
   final TextEditingController registerEmailController;
   final TextEditingController registerPasswordController;
   final bool obscurePassword;
@@ -441,6 +449,7 @@ class _SplitLoginLayout extends StatelessWidget {
               registerFullNameController: registerFullNameController,
               registerUsernameController: registerUsernameController,
               registerPhoneController: registerPhoneController,
+              registerAddressController: registerAddressController,
               registerEmailController: registerEmailController,
               registerPasswordController: registerPasswordController,
               obscurePassword: obscurePassword,
@@ -471,6 +480,7 @@ class _MobileLoginLayout extends StatelessWidget {
     required this.registerFullNameController,
     required this.registerUsernameController,
     required this.registerPhoneController,
+    required this.registerAddressController,
     required this.registerEmailController,
     required this.registerPasswordController,
     required this.obscurePassword,
@@ -491,6 +501,7 @@ class _MobileLoginLayout extends StatelessWidget {
   final TextEditingController registerFullNameController;
   final TextEditingController registerUsernameController;
   final TextEditingController registerPhoneController;
+  final TextEditingController registerAddressController;
   final TextEditingController registerEmailController;
   final TextEditingController registerPasswordController;
   final bool obscurePassword;
@@ -524,6 +535,7 @@ class _MobileLoginLayout extends StatelessWidget {
                     registerFullNameController: registerFullNameController,
                     registerUsernameController: registerUsernameController,
                     registerPhoneController: registerPhoneController,
+                    registerAddressController: registerAddressController,
                     registerEmailController: registerEmailController,
                     registerPasswordController: registerPasswordController,
                     obscurePassword: obscurePassword,
@@ -837,6 +849,7 @@ class _LoginCard extends StatelessWidget {
     required this.registerFullNameController,
     required this.registerUsernameController,
     required this.registerPhoneController,
+    required this.registerAddressController,
     required this.registerEmailController,
     required this.registerPasswordController,
     required this.obscurePassword,
@@ -858,6 +871,7 @@ class _LoginCard extends StatelessWidget {
   final TextEditingController registerFullNameController;
   final TextEditingController registerUsernameController;
   final TextEditingController registerPhoneController;
+  final TextEditingController registerAddressController;
   final TextEditingController registerEmailController;
   final TextEditingController registerPasswordController;
   final bool obscurePassword;
@@ -1140,6 +1154,12 @@ class _LoginCard extends StatelessWidget {
                       controller: registerPhoneController,
                       prefixIcon: Icons.phone_outlined,
                       validator: Validators.telefono,
+                    ),
+                    const SizedBox(height: 10),
+                    CustomTextField(
+                      label: 'Dirección de entrega',
+                      controller: registerAddressController,
+                      prefixIcon: Icons.location_on_outlined,
                     ),
                     const SizedBox(height: 10),
                     CustomTextField(

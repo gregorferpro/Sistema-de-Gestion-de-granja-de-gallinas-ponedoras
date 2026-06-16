@@ -1,5 +1,8 @@
 ﻿import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../controllers/auth_controller.dart';
 import '../../controllers/orders_controller.dart';
@@ -27,10 +30,7 @@ class _OrdersPageState extends State<OrdersPage> {
   static const Map<String, String> _statusLabels = {
     'PENDING': 'Pendiente',
     'CONFIRMED': 'Confirmado',
-    'IN_PREPARATION': 'En preparación',
     'DELIVERED': 'Entregado',
-    'CANCELLED': 'Cancelado',
-    'REJECTED': 'Rechazado',
   };
 
   final _searchController = TextEditingController();
@@ -71,8 +71,7 @@ class _OrdersPageState extends State<OrdersPage> {
               children: [
                 const SectionTitle(
                   title: 'Gestión de pedidos',
-                  subtitle:
-                      'Flujo operativo: pendiente, confirmar, preparar, entregar, rechazar y cancelar.',
+                  subtitle: 'Flujo operativo: pendiente, confirmar y entregar.',
                 ),
                 if (ordersController.errorMessage != null) ...[
                   const SizedBox(height: 16),
@@ -200,6 +199,7 @@ class _OrdersPageState extends State<OrdersPage> {
         currentRole: currentRole,
         isBusy: controller.isSavingAction,
         onShowDetail: _showOrderDetail,
+        onShowLocation: _openOrderLocationInGoogleMaps,
         onActionSelected: (order, action) =>
             _executeAction(controller, order, action),
       );
@@ -210,6 +210,7 @@ class _OrdersPageState extends State<OrdersPage> {
       currentRole: currentRole,
       isBusy: controller.isSavingAction,
       onShowDetail: _showOrderDetail,
+      onShowLocation: _openOrderLocationInGoogleMaps,
       onActionSelected: (order, action) =>
           _executeAction(controller, order, action),
     );
@@ -272,35 +273,6 @@ class _OrdersPageState extends State<OrdersPage> {
         if (!confirmed || !mounted) return;
         success = await controller.confirmOrder(order.id);
         break;
-      case _OrderAction.prepare:
-        final confirmed = await _confirmStatusChange(
-          title: 'Enviar a preparación',
-          content: '¿Mover pedido #${order.id} a preparación?',
-          confirmLabel: 'Sí, preparar',
-        );
-        if (!confirmed || !mounted) return;
-        success = await controller.prepareOrder(order.id);
-        break;
-      case _OrderAction.reject:
-        final comentario = await _promptStatusComment(
-          order: order,
-          title: 'Rechazar pedido',
-          submitLabel: 'Rechazar pedido',
-          reasonLabel: 'Motivo de rechazo',
-        );
-        if (comentario == null || !mounted) return;
-        success = await controller.rejectOrder(order.id, comentario: comentario);
-        break;
-      case _OrderAction.cancel:
-        final comentario = await _promptStatusComment(
-          order: order,
-          title: 'Cancelar pedido',
-          submitLabel: 'Cancelar pedido',
-          reasonLabel: 'Motivo de cancelación',
-        );
-        if (comentario == null || !mounted) return;
-        success = await controller.cancelOrder(order.id, comentario: comentario);
-        break;
     }
 
     if (!mounted) return;
@@ -337,65 +309,6 @@ class _OrdersPageState extends State<OrdersPage> {
     );
 
     return result ?? false;
-  }
-
-  Future<String?> _promptStatusComment({
-    required Order order,
-    required String title,
-    required String submitLabel,
-    required String reasonLabel,
-  }) async {
-    final reasonController = TextEditingController();
-    String? validationError;
-
-    final result = await showDialog<String>(
-      context: context,
-      builder: (dialogContext) {
-        return StatefulBuilder(
-          builder: (context, setDialogState) {
-            return AlertDialog(
-              title: Text('$title #${order.id}'),
-              content: SizedBox(
-                width: 420,
-                child: TextField(
-                  controller: reasonController,
-                  autofocus: true,
-                  maxLines: 3,
-                  decoration: InputDecoration(
-                    labelText: reasonLabel,
-                    hintText: 'Escribe el motivo',
-                    errorText: validationError,
-                    border: const OutlineInputBorder(),
-                  ),
-                ),
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.of(dialogContext).pop(),
-                  child: const Text('Cerrar'),
-                ),
-                FilledButton(
-                  onPressed: () {
-                    final reason = reasonController.text.trim();
-                    if (reason.isEmpty) {
-                      setDialogState(() {
-                        validationError = 'El comentario es obligatorio';
-                      });
-                      return;
-                    }
-                    Navigator.of(dialogContext).pop(reason);
-                  },
-                  child: Text(submitLabel),
-                ),
-              ],
-            );
-          },
-        );
-      },
-    );
-
-    reasonController.dispose();
-    return result;
   }
 
   void _showOrderDetail(Order order) {
@@ -462,6 +375,51 @@ class _OrdersPageState extends State<OrdersPage> {
                         ? '-'
                         : location.reference.trim(),
                   ),
+                  if (location.latitude != null && location.longitude != null)
+                    _DetailLine(
+                      label: 'Coordenadas',
+                      value:
+                          '${location.latitude!.toStringAsFixed(6)}, ${location.longitude!.toStringAsFixed(6)}',
+                    ),
+                  if (location.latitude != null && location.longitude != null) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      'Mapa de entrega',
+                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    _OrderLocationMap(
+                      latitude: location.latitude!,
+                      longitude: location.longitude!,
+                    ),
+                  ],
+                  if (location.latitude != null && location.longitude != null) ...[
+                    const SizedBox(height: 10),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        OutlinedButton.icon(
+                          onPressed: () {
+                            Navigator.of(context).pop();
+                            _openOrderLocationInGoogleMaps(order);
+                          },
+                          icon: const Icon(Icons.map_outlined),
+                          label: const Text('Ver en Google Maps'),
+                        ),
+                        FilledButton.icon(
+                          onPressed: () {
+                            Navigator.of(context).pop();
+                            _openOrderLocationInGoogleMaps(order);
+                          },
+                          icon: const Icon(Icons.navigation_rounded),
+                          label: const Text('Cómo llegar'),
+                        ),
+                      ],
+                    ),
+                  ],
                 ],
               ],
             ),
@@ -475,6 +433,27 @@ class _OrdersPageState extends State<OrdersPage> {
         );
       },
     );
+  }
+
+  Future<void> _openOrderLocationInGoogleMaps(Order order) async {
+    final location = order.ubicacionEntrega;
+    if (location?.latitude == null || location?.longitude == null) {
+      _showMessage(
+        'Este pedido no tiene coordenadas para mostrar en el mapa.',
+        isError: true,
+      );
+      return;
+    }
+
+    final uri = _googleMapsDirectionsUri(
+      latitude: location!.latitude!,
+      longitude: location.longitude!,
+    );
+
+    final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    if (!launched && mounted) {
+      _showMessage('No se pudo abrir Google Maps.', isError: true);
+    }
   }
 
   Widget _buildDetailItem(OrderDetail detail) {
@@ -518,10 +497,7 @@ class _OrdersPageState extends State<OrdersPage> {
   String _successMessage(_OrderAction action) {
     return switch (action) {
       _OrderAction.confirm => 'Pedido confirmado correctamente',
-      _OrderAction.prepare => 'Pedido enviado a preparación',
       _OrderAction.deliver => 'Pedido entregado correctamente',
-      _OrderAction.reject => 'Pedido rechazado correctamente',
-      _OrderAction.cancel => 'Pedido cancelado correctamente',
     };
   }
 
@@ -544,9 +520,7 @@ class _MetricsRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final pending = _countStatus(orders, 'PENDING');
     final confirmed = _countStatus(orders, 'CONFIRMED');
-    final inPreparation = _countStatus(orders, 'IN_PREPARATION');
     final delivered = _countStatus(orders, 'DELIVERED');
-    final cancelled = _countStatus(orders, 'CANCELLED');
     final totalAmount = orders.fold<double>(
       0,
       (sum, order) => sum + order.total,
@@ -570,16 +544,6 @@ class _MetricsRow extends StatelessWidget {
           label: 'Confirmados',
           value: confirmed.toString(),
           icon: Icons.verified_rounded,
-        ),
-        _MetricCard(
-          label: 'En preparación',
-          value: inPreparation.toString(),
-          icon: Icons.inventory_2_rounded,
-        ),
-        _MetricCard(
-          label: 'Cancelados',
-          value: cancelled.toString(),
-          icon: Icons.cancel_outlined,
         ),
         _MetricCard(
           label: 'Entregados',
@@ -659,6 +623,7 @@ class _OrdersTable extends StatelessWidget {
     required this.currentRole,
     required this.isBusy,
     required this.onShowDetail,
+    required this.onShowLocation,
     required this.onActionSelected,
   });
 
@@ -666,6 +631,7 @@ class _OrdersTable extends StatelessWidget {
   final String currentRole;
   final bool isBusy;
   final ValueChanged<Order> onShowDetail;
+  final ValueChanged<Order> onShowLocation;
   final void Function(Order order, _OrderAction action) onActionSelected;
 
   @override
@@ -678,6 +644,7 @@ class _OrdersTable extends StatelessWidget {
           DataColumn(label: Text('Cliente')),
           DataColumn(label: Text('Fecha pedido')),
           DataColumn(label: Text('Entrega')),
+          DataColumn(label: Text('Ubicación')),
           DataColumn(label: Text('Pago')),
           DataColumn(label: Text('Total')),
           DataColumn(label: Text('Estado')),
@@ -693,6 +660,51 @@ class _OrdersTable extends StatelessWidget {
               DataCell(Text(order.clienteNombre)),
               DataCell(Text(Formatters.date(order.fechaPedido))),
               DataCell(Text('$fechaEntrega ${order.horaEntrega ?? ''}')),
+              DataCell(
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 220),
+                  child: InkWell(
+                    onTap: _hasMappableLocation(order)
+                        ? () => onShowLocation(order)
+                        : null,
+                    borderRadius: BorderRadius.circular(8),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.location_on_outlined,
+                            size: 16,
+                            color: _hasMappableLocation(order)
+                                ? AppTheme.primaryGreen
+                                : AppTheme.textMuted,
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              _locationSummary(order),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: _hasMappableLocation(order)
+                                    ? AppTheme.primaryGreen
+                                    : null,
+                                decoration: _hasMappableLocation(order)
+                                    ? TextDecoration.underline
+                                    : null,
+                                fontWeight: _hasMappableLocation(order)
+                                    ? FontWeight.w700
+                                    : FontWeight.w500,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
               DataCell(Text(order.metodoPago == 'CASH' ? 'Efectivo' : 'QR')),
               DataCell(Text(Formatters.currency(order.total))),
               DataCell(StatusChip(label: order.estado)),
@@ -741,6 +753,7 @@ class _OrdersCards extends StatelessWidget {
     required this.currentRole,
     required this.isBusy,
     required this.onShowDetail,
+    required this.onShowLocation,
     required this.onActionSelected,
   });
 
@@ -748,6 +761,7 @@ class _OrdersCards extends StatelessWidget {
   final String currentRole;
   final bool isBusy;
   final ValueChanged<Order> onShowDetail;
+  final ValueChanged<Order> onShowLocation;
   final void Function(Order order, _OrderAction action) onActionSelected;
 
   @override
@@ -800,6 +814,24 @@ class _OrdersCards extends StatelessWidget {
                 style: Theme.of(context).textTheme.bodySmall,
               ),
               Text(
+                'Ubicación: ${_locationSummary(order)}',
+                style: Theme.of(context).textTheme.bodySmall,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+              if (_hasMappableLocation(order)) ...[
+                const SizedBox(height: 6),
+                TextButton.icon(
+                  onPressed: () => onShowLocation(order),
+                  icon: const Icon(Icons.navigation_rounded, size: 18),
+                  label: const Text('Cómo llegar'),
+                  style: TextButton.styleFrom(
+                    foregroundColor: AppTheme.primaryGreen,
+                    padding: const EdgeInsets.symmetric(horizontal: 0),
+                  ),
+                ),
+              ],
+              Text(
                 'Total: ${Formatters.currency(order.total)}',
                 style: Theme.of(
                   context,
@@ -843,6 +875,60 @@ class _DetailLine extends StatelessWidget {
   }
 }
 
+class _OrderLocationMap extends StatelessWidget {
+  const _OrderLocationMap({
+    required this.latitude,
+    required this.longitude,
+  });
+
+  final double latitude;
+  final double longitude;
+
+  @override
+  Widget build(BuildContext context) {
+    final point = LatLng(latitude, longitude);
+
+    return Container(
+      width: 360,
+      height: 220,
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppTheme.border),
+      ),
+      child: FlutterMap(
+        options: MapOptions(
+          initialCenter: point,
+          initialZoom: 15,
+          interactionOptions: const InteractionOptions(
+            flags: InteractiveFlag.drag | InteractiveFlag.pinchZoom,
+          ),
+        ),
+        children: [
+          TileLayer(
+            urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+            userAgentPackageName: 'com.example.software_granja_ponedoras',
+          ),
+          MarkerLayer(
+            markers: [
+              Marker(
+                point: point,
+                width: 42,
+                height: 42,
+                child: const Icon(
+                  Icons.location_on_rounded,
+                  color: AppTheme.primaryGreen,
+                  size: 40,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _ErrorBanner extends StatelessWidget {
   const _ErrorBanner({required this.message, required this.onClose});
 
@@ -877,7 +963,7 @@ class _ErrorBanner extends StatelessWidget {
   }
 }
 
-enum _OrderAction { confirm, prepare, deliver, reject, cancel }
+enum _OrderAction { confirm, deliver }
 
 List<_OrderAction> _actionsFor({required String estado, required String rol}) {
   final canOperate = rol == AppConstants.roleAdmin ||
@@ -886,13 +972,8 @@ List<_OrderAction> _actionsFor({required String estado, required String rol}) {
 
   final normalized = estado.toUpperCase();
   return switch (normalized) {
-    'PENDING' => const [
-      _OrderAction.confirm,
-      _OrderAction.reject,
-      _OrderAction.cancel,
-    ],
-    'CONFIRMED' => const [_OrderAction.prepare, _OrderAction.cancel],
-    'IN_PREPARATION' => const [_OrderAction.deliver],
+    'PENDING' => const [_OrderAction.confirm],
+    'CONFIRMED' => const [_OrderAction.deliver],
     _ => const [],
   };
 }
@@ -900,11 +981,39 @@ List<_OrderAction> _actionsFor({required String estado, required String rol}) {
 String _actionLabel(_OrderAction action) {
   return switch (action) {
     _OrderAction.confirm => 'Confirmar',
-    _OrderAction.prepare => 'Preparar',
     _OrderAction.deliver => 'Entregar',
-    _OrderAction.reject => 'Rechazar',
-    _OrderAction.cancel => 'Cancelar',
   };
+}
+
+String _locationSummary(Order order) {
+  final location = order.ubicacionEntrega;
+  if (location == null) return 'Sin ubicación';
+
+  final address = location.direccion.trim();
+  if (address.isNotEmpty &&
+      !address.toLowerCase().startsWith('ubicacion seleccionada en el mapa')) {
+    return address;
+  }
+
+  if (location.latitude != null && location.longitude != null) {
+    return '${location.latitude!.toStringAsFixed(6)}, ${location.longitude!.toStringAsFixed(6)}';
+  }
+
+  return address.isEmpty ? 'Sin ubicación' : address;
+}
+
+bool _hasMappableLocation(Order order) {
+  final location = order.ubicacionEntrega;
+  return location?.latitude != null && location?.longitude != null;
+}
+
+Uri _googleMapsDirectionsUri({
+  required double latitude,
+  required double longitude,
+}) {
+  return Uri.parse(
+    'https://www.google.com/maps/dir/?api=1&destination=$latitude,$longitude&travelmode=driving',
+  );
 }
 
 

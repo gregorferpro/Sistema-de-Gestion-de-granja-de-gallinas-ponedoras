@@ -22,6 +22,9 @@ class AuthApiService {
     String apellidos = '',
     String telefono = '',
     String direccion = '',
+    String referencia = '',
+    double? latitud,
+    double? longitud,
   }) async {
     final response = await _apiClient.post(
       '/auth/register/',
@@ -33,6 +36,9 @@ class AuthApiService {
         'apellidos': apellidos.trim(),
         'telefono': telefono.trim(),
         'direccion': direccion.trim(),
+        'referencia': referencia.trim(),
+        'latitud': latitud,
+        'longitud': longitud,
         'tipo_cliente': 'FINAL_CONSUMER',
       },
     );
